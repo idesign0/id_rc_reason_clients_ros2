@@ -73,6 +73,23 @@ class DevelopWithProtos(develop):
         super().run()
 
 
+# setuptools resolves `packages` while setup() is being called -- before BuildPyWithProtos can
+# run -- so rc_reason_clients.generated has to exist by then or the build stops with
+#   error: package directory 'rc_reason_clients/generated' does not exist
+# even when grpc_tools is installed. Create the package directory unconditionally (that needs no
+# build dependency, so "setup.py clean" without grpc_tools keeps working, which is why the hooks
+# were written this way in the first place), and generate into it here when grpc_tools is present.
+# The hooks stay: they regenerate on a rebuild and cover `develop`.
+_generated = HERE / package_name / "generated"
+_generated.mkdir(parents=True, exist_ok=True)
+(_generated / "__init__.py").touch(exist_ok=True)
+try:
+    import grpc_tools  # noqa: F401
+except ImportError:
+    pass
+else:
+    generate_protos()
+
 setup(
     name=package_name,
     version="0.1.0",
